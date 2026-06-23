@@ -1,0 +1,56 @@
+version: '3.8'
+
+networks:
+  react2shell-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/24
+
+services:
+  # 1. MÁY TẤN CÔNG (ATTACKER) - IP: 172.20.0.2
+  attacker:
+    build:
+      context: .
+      dockerfile: Dockerfile.attacker
+    container_name: attacker-machine
+    tty: true
+    networks:
+      react2shell-net:
+        ipv4_address: 172.20.0.2
+    volumes:
+      - ./attacker_workspace:/app
+    working_dir: /app
+    restart: always
+
+  # 2. MÁY MỤC TIÊU (TARGET) - IP: 172.20.0.3
+  target-commerce:
+    build:
+      context: .
+      dockerfile: Dockerfile.target
+    container_name: nextjs-commerce-target
+    ports:
+      - "3000:3000"
+    networks:
+      react2shell-net:
+        ipv4_address: 172.20.0.3
+    restart: always
+    depends_on:
+      - staging-db # Đảm bảo DB chạy trước khi app khởi động
+
+  # 3. MÁY CHỦ DATABASE GIẢ LẬP (STAGING DB) - IP: 172.20.0.4
+  staging-db:
+    image: postgres:15-alpine
+    container_name: internal-staging-db
+    environment:
+      # Thông tin này phải khớp y hệt với chuỗi kết nối trong .env
+      POSTGRES_USER: db_admin
+      POSTGRES_PASSWORD: P@ssw0rd_D4t4b4s3!
+      POSTGRES_DB: commerce_stg
+    networks:
+      react2shell-net:
+        ipv4_address: 172.20.0.4
+    volumes:
+      # Mount file SQL để tự động tạo bảng và nạp Flag khi DB khởi động lần đầu
+      - ./init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+    restart: always

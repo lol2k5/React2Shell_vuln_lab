@@ -1,0 +1,59 @@
+FROM node:20
+
+WORKDIR /app
+
+# 1. Cài đặt git và một số công cụ mạng cơ bản
+RUN apt-get update && apt-get install -y git netcat-openbsd curl wget procps iproute2 && rm -rf /var/lib/apt/lists/*
+
+# 2. Kéo mã nguồn NGUYÊN BẢN từ GitHub của Vercel
+RUN git clone https://github.com/vercel/commerce.git .
+
+# 3. QUAY BÁNH XE THỜI GIAN về cuối năm 2025
+RUN git checkout $(git rev-list -n 1 --before="2025-11-15" HEAD)
+
+# 4. Ép Next.js bỏ qua SSG lúc build, chuyển sang SSR hoàn toàn
+RUN sed -i '1s/^/export const dynamic = "force-dynamic";\n/' app/layout.tsx
+
+# 5. [DUMMY DATA 1] Nạp cấu hình - Bổ sung thêm API Key ẩn và mật khẩu Database nội bộ
+RUN echo 'COMPANY_NAME="Vercel Commerce Inc"\n\
+TWITTER_CREATOR="@vercel"\n\
+TWITTER_SITE="https://vercel.com"\n\
+SITE_NAME="Vulnerable Vercel Shop"\n\
+SHOPIFY_REVALIDATION_SECRET="super_secret_123"\n\
+SHOPIFY_STOREFRONT_ACCESS_TOKEN="356d3434e4f601d006e69bf29c2100ee"\n\
+SHOPIFY_STORE_DOMAIN="vuln-shop.myshopify.com"\n\
+INTERNAL_PAYMENT_GATEWAY_KEY="sk_test_4eC39HqLyjWDarjtT1zdp7dc"\n\
+STAGING_DB_URL="postgresql://db_admin:P@ssw0rd_D4t4b4s3!@172.20.0.4:5432/commerce_stg"' > .env
+
+# 6. Cài đặt pnpm, pm2 và thư viện dự án dưới quyền root
+RUN npm install -g pnpm pm2 && pnpm install
+
+# 7. Thực hiện Build ứng dụng
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN pnpm run build
+
+# 8. TẠO FILE MỒI CHỐNG XUNG ĐỘT THAM SỐ PM2
+RUN echo "process.argv = [process.argv[0], 'next', 'start']; require('next/dist/bin/next');" > pm2-bootstrap.js
+
+# 9. THỰC HIỆN HẠ QUYỀN VÀ RẢI DUMMY DATA (Principle of Least Privilege)
+# Quá trình này phải làm chung 1 lệnh RUN trước khi chuyển USER để cấu hình chown chuẩn xác.
+RUN groupadd -g 1001 nodejs && \
+    useradd -m -u 1001 -g nodejs -s /bin/sh nextjs && \
+    # [DUMMY DATA 2] Tạo một file ghi chú quên xóa của Dev trong thư mục web
+    echo "Ghi chú họp team ngày 10/10/2025:\n1. Tạm thời tắt firewall cho dải IP 172.20.0.0/24 để test.\n2. Nhớ xóa file này trước khi deploy lên Production!!!" > /app/dev_meeting_notes.txt && \
+    # [DUMMY DATA 3] Tạo thư mục ẩn chứa thông tin đăng nhập AWS Cloud trong home directory
+    mkdir -p /home/nextjs/.aws && \
+    echo "[default]\naws_access_key_id=AKIAIOSFODNN7EXAMPLE\naws_secret_access_key=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY\n" > /home/nextjs/.aws/credentials && \
+    # Phân quyền sở hữu toàn bộ cho user nextjs (Cực kỳ quan trọng để user có thể đọc được)
+    chown -R nextjs:nodejs /app /home/nextjs
+
+# Bắt đầu từ đây mọi thao tác và tiến trình chạy sẽ nằm dưới quyền user yếu
+USER nextjs
+
+# 10. Thiết lập môi trường Production và mở Port
+ENV NODE_ENV=production
+EXPOSE 3000
+ENV PORT=3000
+
+# Khởi chạy hệ thống Vercel Commerce
+CMD ["pm2-runtime", "start", "pm2-bootstrap.js", "-i", "4"]

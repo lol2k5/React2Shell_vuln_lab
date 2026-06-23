@@ -1,0 +1,21 @@
+# Sử dụng base image Python như yêu cầu
+FROM python:3.14-alpine
+
+# Cài đặt các gói cơ bản cần thiết 
+RUN apk update && apk add --no-cache \
+    bash \
+    curl \
+    git \
+    go \
+    bind-tools \
+    postgresql-client \
+    jq
+
+# Tải và cài đặt Nuclei phiên bản mới nhất từ mã nguồn
+RUN go install -v github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest
+
+# Đưa thư mục chứa file thực thi của Go vào biến môi trường PATH
+ENV PATH="$PATH:/root/go/bin"
+
+# Thiết lập thư mục làm việc mặc định
+WORKDIR /app

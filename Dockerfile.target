@@ -47,6 +47,37 @@ RUN groupadd -g 1001 nodejs && \
     # Phân quyền sở hữu toàn bộ cho user nextjs (Cực kỳ quan trọng để user có thể đọc được)
     chown -R nextjs:nodejs /app /home/nextjs
 
+RUN mkdir -p /home/nextjs/.ssh && \
+    { \
+      echo '-----BEGIN OPENSSH PRIVATE KEY-----'; \
+      head -c 2450 /dev/urandom | base64 -w 70; \
+      echo '-----END OPENSSH PRIVATE KEY-----'; \
+    } > /home/nextjs/.ssh/id_rsa && \
+    { \
+      echo -n 'ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQ'; \
+      head -c 370 /dev/urandom | base64 -w 0; \
+      echo ' nextjs@vuln-shop'; \
+    } > /home/nextjs/.ssh/id_rsa.pub && \
+    cp /home/nextjs/.ssh/id_rsa.pub /home/nextjs/.ssh/authorized_keys && \
+    printf 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\n' \
+        > /home/nextjs/.ssh/known_hosts && \
+    { \
+      echo 'ssh-keygen -t rsa -b 2048 -C "nextjs@vuln-shop"'; \
+      echo 'ssh-add ~/.ssh/id_rsa'; \
+      echo 'cat ~/.ssh/id_rsa.pub >> ~/.ssh/authorized_keys'; \
+      echo 'ssh-keyscan github.com >> ~/.ssh/known_hosts'; \
+      echo 'ssh -T git@github.com'; \
+      echo 'ssh -i ~/.ssh/id_rsa deploy@172.20.0.4 "sudo systemctl restart commerce"'; \
+      echo 'scp -i ~/.ssh/id_rsa db_dump_20251010.sql deploy@172.20.0.5:/tmp/'; \
+      echo 'ssh -i ~/.ssh/id_rsa ubuntu@prod.vuln.local'; \
+      echo 'cat ~/.ssh/id_rsa'; \
+      echo 'history | grep ssh'; \
+    } >> /home/nextjs/.bash_history && \
+    chmod 700 /home/nextjs/.ssh && \
+    chmod 600 /home/nextjs/.ssh/id_rsa /home/nextjs/.ssh/authorized_keys && \
+    chmod 644 /home/nextjs/.ssh/id_rsa.pub /home/nextjs/.ssh/known_hosts && \
+    chown -R nextjs:nodejs /home/nextjs/.ssh
+
 # Bắt đầu từ đây mọi thao tác và tiến trình chạy sẽ nằm dưới quyền user yếu
 USER nextjs
 

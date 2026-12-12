@@ -78,6 +78,10 @@ RUN mkdir -p /home/nextjs/.ssh && \
     chmod 644 /home/nextjs/.ssh/id_rsa.pub /home/nextjs/.ssh/known_hosts && \
     chown -R nextjs:nodejs /home/nextjs/.ssh
 
+# 10. Đưa pspy64 lên máy
+COPY pspy64 /usr/local/bin/pspy64
+RUN chmod +x /usr/local/bin/pspy64
+
 # Bắt đầu từ đây mọi thao tác và tiến trình chạy sẽ nằm dưới quyền user yếu
 USER nextjs
 
